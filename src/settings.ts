@@ -41,6 +41,13 @@ export class AnclaSettingTab extends PluginSettingTab {
         },
       },
       {
+        name: t("set.refreshAll"),
+        desc: t("set.refreshAllDesc"),
+        render: (setting) => {
+          setting.addButton((b) => b.setButtonText(t("set.refreshAllButton")).onClick(() => void this.plugin.refreshAllMetadata()));
+        },
+      },
+      {
         name: t("set.defaultLayout"),
         control: {
           type: "dropdown",

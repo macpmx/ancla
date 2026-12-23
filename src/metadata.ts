@@ -266,7 +266,7 @@ function parsePage(html: string, url: string): ParsedPage {
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 /** Some sites only serve preview metadata to crawlers. */
-const BOT_UA = "Mozilla/5.0 (compatible; AnclaBot/1.0; +https://github.com/realmacp/ancla)";
+const BOT_UA = "Mozilla/5.0 (compatible; AnclaBot/1.0; +https://github.com/macpmx/ancla)";
 
 interface Page {
   status: number;

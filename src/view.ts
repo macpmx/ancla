@@ -217,6 +217,7 @@ export class AnclaView extends ItemView {
     m.addSeparator();
     m.addItem((i) => i.setTitle(t("cmd.organizeAuto")).setIcon("wand-2").onClick(() => void this.plugin.organizeWithRules()));
     m.addItem((i) => i.setTitle(t("cmd.organizeSite")).setIcon("folder-tree").onClick(() => void this.plugin.organizeBySite()));
+    m.addItem((i) => i.setTitle(t("cmd.refreshAll")).setIcon("refresh-cw").onClick(() => void this.plugin.refreshAllMetadata()));
     m.addSeparator();
     m.addItem((i) => i.setTitle(t("cmd.export")).setIcon("file-output").onClick(() => void this.plugin.exportLinks()));
     m.addItem((i) => i.setTitle(t("cmd.import")).setIcon("file-input").onClick(() => void this.plugin.importLinks()));

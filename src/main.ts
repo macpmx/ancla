@@ -13,6 +13,7 @@ export default class AnclaPlugin extends Plugin {
   collections: Collection[] = [];
   events = new Events();
   private inflight = new Set<string>();
+  private refreshingAll = false;
   private ribbonEl: HTMLElement | null = null;
   private settingTab: AnclaSettingTab | null = null;
 
@@ -70,6 +71,7 @@ export default class AnclaPlugin extends Plugin {
       },
     });
     this.addCommand({ id: "refetch-failed", name: t("cmd.retryFailed"), callback: () => this.retryPending(true) });
+    this.addCommand({ id: "refresh-all-metadata", name: t("cmd.refreshAll"), callback: () => void this.refreshAllMetadata() });
     this.addCommand({ id: "organize-auto", name: t("cmd.organizeAuto"), callback: () => void this.organizeWithRules() });
     this.addCommand({ id: "organize-site", name: t("cmd.organizeSite"), callback: () => void this.organizeBySite() });
     this.addCommand({ id: "export-links", name: t("cmd.export"), callback: () => void this.exportLinks() });
@@ -444,6 +446,50 @@ export default class AnclaPlugin extends Plugin {
       return;
     }
     for (const c of todo) await this.enrich(c.id);
+  }
+
+  /** Refreshes metadata for every saved card, reporting progress as it goes. */
+  async refreshAllMetadata(): Promise<void> {
+    if (this.refreshingAll) {
+      new Notice(t("notice.refreshAllRunning"));
+      return;
+    }
+    if (!navigator.onLine) {
+      new Notice(t("notice.needConnection"));
+      return;
+    }
+    const ids = this.cards.map((c) => c.id);
+    if (!ids.length) {
+      new Notice(t("notice.nothingToRefresh"));
+      return;
+    }
+    this.refreshingAll = true;
+    const total = ids.length;
+    const progress = new Notice(t("notice.refreshingAll", { done: 0, total }), 0);
+    let done = 0;
+    let failed = 0;
+    try {
+      for (const id of ids) {
+        if (!navigator.onLine) break;
+        const card = this.getCard(id);
+        if (!card) {
+          done++;
+          progress.setMessage(t("notice.refreshingAll", { done, total }));
+          continue;
+        }
+        // Keep titles entered for offline/manual cards, just like the card menu action.
+        await this.enrich(id, { force: card.status !== "manual" });
+        if (card.status === "error") failed++;
+        done++;
+        progress.setMessage(t("notice.refreshingAll", { done, total }));
+      }
+    } finally {
+      this.refreshingAll = false;
+      progress.hide();
+    }
+    if (done < total) new Notice(t("notice.refreshAllInterrupted", { done, total }));
+    else if (failed) new Notice(t("notice.refreshedAllErrors", { ok: done - failed, failed }));
+    else new Notice(t("notice.refreshedAll", { n: done }));
   }
 
   /** Resource URL for an image: the local copy if present, otherwise the remote one. */
