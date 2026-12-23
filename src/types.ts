@@ -45,6 +45,8 @@ export interface AnclaSettings {
   confirmDelete: boolean;
   showDescriptions: boolean;
   accent: string;
+  autoOrganize: boolean;
+  autoRules: string;
 }
 
 export const DEFAULT_SETTINGS: AnclaSettings = {
@@ -56,6 +58,8 @@ export const DEFAULT_SETTINGS: AnclaSettings = {
   confirmDelete: true,
   showDescriptions: true,
   accent: "",
+  autoOrganize: false,
+  autoRules: "",
 };
 
 export interface PluginData {

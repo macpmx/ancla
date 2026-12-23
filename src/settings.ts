@@ -57,6 +57,48 @@ export class AnclaSettingTab extends PluginSettingTab {
       },
       {
         type: "group",
+        heading: t("set.autoHeading"),
+        items: [
+          {
+            name: t("set.autoOrganize"),
+            desc: t("set.autoOrganizeDesc"),
+            control: { type: "toggle", key: "autoOrganize" },
+          },
+          {
+            name: t("set.autoRules"),
+            desc: t("set.autoRulesDesc"),
+            render: (setting) => {
+              setting.addTextArea((text) => {
+                text.inputEl.addClass("an-rules-input");
+                text.inputEl.rows = 5;
+                text
+                  .setPlaceholder(t("set.autoRulesPlaceholder"))
+                  .setValue(this.plugin.settings.autoRules)
+                  .onChange(async (value) => {
+                    this.plugin.settings.autoRules = value;
+                    await this.plugin.saveSettings();
+                  });
+              });
+            },
+          },
+          {
+            name: t("set.organizeNow"),
+            desc: t("set.organizeNowDesc"),
+            render: (setting) => {
+              setting.addButton((b) => b.setButtonText(t("set.organizeNowButton")).onClick(() => void this.plugin.organizeWithRules()));
+            },
+          },
+          {
+            name: t("set.groupBySite"),
+            desc: t("set.groupBySiteDesc"),
+            render: (setting) => {
+              setting.addButton((b) => b.setButtonText(t("set.groupBySiteButton")).onClick(() => void this.plugin.organizeBySite()));
+            },
+          },
+        ],
+      },
+      {
+        type: "group",
         heading: t("set.quickSave"),
         items: [
           {

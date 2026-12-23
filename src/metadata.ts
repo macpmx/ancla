@@ -81,19 +81,106 @@ function clean(s?: string | null): string {
   return (s ?? "").replace(/\s+/g, " ").trim();
 }
 
+function capitalizeSite(s: string): string {
+  if (!s) return s;
+  if (s === s.toLowerCase() && !/[.\s]/.test(s)) return s.charAt(0).toUpperCase() + s.slice(1);
+  return s;
+}
+
 type LdNode = Record<string, unknown>;
 
 function isLdNode(v: unknown): v is LdNode {
   return !!v && typeof v === "object" && !Array.isArray(v);
 }
 
-/** First object in a JSON-LD payload: a bare node, an array of nodes or an @graph. */
-function firstLdNode(j: unknown): LdNode | null {
-  if (Array.isArray(j)) return isLdNode(j[0]) ? j[0] : null;
-  if (!isLdNode(j)) return null;
+/** Collects JSON-LD objects, including nested arrays and @graph entries. */
+function collectLdNodes(j: unknown, out: LdNode[]): void {
+  if (Array.isArray(j)) {
+    j.forEach((v) => collectLdNodes(v, out));
+    return;
+  }
+  if (!isLdNode(j)) return;
   const graph = j["@graph"];
-  if (Array.isArray(graph) && isLdNode(graph[0])) return graph[0];
-  return j;
+  if (Array.isArray(graph)) graph.forEach((v) => collectLdNodes(v, out));
+  out.push(j);
+  for (const key of ["mainEntity", "primaryImageOfPage"]) {
+    if (j[key]) collectLdNodes(j[key], out);
+  }
+}
+
+function ldText(node: LdNode, keys: string[]): string {
+  for (const key of keys) {
+    const v = node[key];
+    if (typeof v === "string" && v.trim()) return clean(v);
+    if (Array.isArray(v)) {
+      const hit = v.find((x): x is string => typeof x === "string" && !!x.trim());
+      if (hit) return clean(hit);
+    }
+  }
+  return "";
+}
+
+function ldImageValue(v: unknown): string | undefined {
+  if (typeof v === "string") return v.trim() || undefined;
+  if (Array.isArray(v)) {
+    for (const x of v) {
+      const found = ldImageValue(x);
+      if (found) return found;
+    }
+    return undefined;
+  }
+  if (!isLdNode(v)) return undefined;
+  for (const key of ["url", "contentUrl", "thumbnailUrl", "@id"]) {
+    const val = v[key];
+    if (typeof val === "string" && val.trim()) return val;
+  }
+  return undefined;
+}
+
+function ldImage(node: LdNode): string | undefined {
+  for (const key of ["image", "thumbnailUrl", "primaryImageOfPage"]) {
+    const found = ldImageValue(node[key]);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function ldScore(node: LdNode): number {
+  return (
+    (ldText(node, ["headline", "name"]) ? 2 : 0) +
+    (ldText(node, ["description", "abstract"]) ? 1 : 0) +
+    (ldImage(node) ? 2 : 0)
+  );
+}
+
+function srcsetUrl(srcset: string | null): string | undefined {
+  if (!srcset) return undefined;
+  const first = srcset.split(",")[0]?.trim().split(/\s+/)[0];
+  return first || undefined;
+}
+
+/** Picks the most promising content image when no social image metadata exists. */
+function pickContentImage(doc: Document, base: string): string | undefined {
+  for (const img of Array.from(doc.querySelectorAll("article img, main img, figure img, img"))) {
+    const el = img as HTMLImageElement;
+    const raw =
+      el.getAttribute("src") ||
+      el.getAttribute("data-src") ||
+      el.getAttribute("data-original") ||
+      el.getAttribute("data-lazy-src") ||
+      srcsetUrl(el.getAttribute("srcset")) ||
+      srcsetUrl(el.getAttribute("data-srcset"));
+    if (!raw || /^data:/i.test(raw)) continue;
+    const candidate = abs(base, raw);
+    if (!candidate) continue;
+    if (/\.(svg|ico)(\?|$)/i.test(candidate)) continue;
+    if (/(sprite|logo|avatar|icon|pixel|spacer)/i.test(candidate)) continue;
+    const w = parseInt(el.getAttribute("width") || "0", 10);
+    const h = parseInt(el.getAttribute("height") || "0", 10);
+    if ((w && w < 120) || (h && h < 80)) continue;
+    return candidate;
+  }
+  return undefined;
 }
 
 /** Parsed page. `rich` is true when the page has Open Graph or Twitter Card data. */
@@ -122,45 +209,53 @@ function parsePage(html: string, url: string): ParsedPage {
     return undefined;
   };
 
-  // JSON-LD fallback
-  let ld: LdNode = {};
+  // JSON-LD fallback: merge all scripts and pick the richest node.
+  const ldNodes: LdNode[] = [];
   doc.querySelectorAll('script[type="application/ld+json"]').forEach((s) => {
-    if (Object.keys(ld).length) return;
     try {
-      const node = firstLdNode(JSON.parse(s.textContent ?? "") as unknown);
-      if (node) ld = node;
+      collectLdNodes(JSON.parse(s.textContent ?? "") as unknown, ldNodes);
     } catch {
       /* ignore */
     }
   });
-  const ldImage = (() => {
-    const im = ld["image"];
-    if (typeof im === "string") return im;
-    if (Array.isArray(im)) return typeof im[0] === "string" ? im[0] : (im[0] as { url?: string })?.url;
-    if (im && typeof im === "object") return (im as { url?: string }).url;
-    return undefined;
-  })();
+  ldNodes.sort((a, b) => ldScore(b) - ldScore(a));
+  const ld: LdNode = ldNodes[0] ?? {};
+  const ldTitle = ldText(ld, ["headline", "name"]);
+  const ldDescription = ldText(ld, ["description", "abstract"]);
+  const ldImg = ldImage(ld);
 
-  const ogTitle = meta("og:title", "twitter:title");
-  const ogImage = meta("og:image:secure_url", "og:image", "og:image:url", "twitter:image", "twitter:image:src");
+  const ogTitle = meta("og:title", "twitter:title", "dc.title", "headline");
+  const ogImage = meta("og:image:secure_url", "og:image", "og:image:url", "og:image:src", "twitter:image", "twitter:image:src");
   const title = clean(
-    ogTitle ?? (ld["headline"] as string) ?? (ld["name"] as string) ?? doc.querySelector("title")?.textContent ?? doc.querySelector("h1")?.textContent,
+    ogTitle ?? (ldTitle || undefined) ?? doc.querySelector('meta[name="title"]')?.getAttribute("content") ?? doc.querySelector("title")?.textContent ?? doc.querySelector("h1")?.textContent,
   );
-  const description = clean(meta("og:description", "twitter:description", "description") ?? (ld["description"] as string));
-  const siteName = clean(meta("og:site_name", "application-name", "apple-mobile-web-app-title"));
+  const description = clean(
+    meta("og:description", "twitter:description", "description", "dc.description", "dc:description") ?? (ldDescription || undefined),
+  );
+  const siteName = capitalizeSite(clean(meta("og:site_name", "application-name", "apple-mobile-web-app-title", "twitter:site")));
 
-  let image = abs(url, ogImage ?? meta("image") ?? ldImage ?? doc.querySelector('link[rel="image_src"]')?.getAttribute("href"));
-  if (!image) {
-    const img = doc.querySelector("article img[src], main img[src]");
-    image = abs(url, img?.getAttribute("src"));
-  }
+  const itempropImage = doc.querySelector('[itemprop="image"]');
+  const itempropImageUrl =
+    itempropImage?.getAttribute("content") ?? itempropImage?.getAttribute("src") ?? itempropImage?.getAttribute("href") ?? undefined;
+  let image = abs(
+    url,
+    ogImage ??
+      meta("image", "thumbnailUrl", "msapplication-TileImage") ??
+      ldImg ??
+      itempropImageUrl ??
+      doc.querySelector('link[rel="image_src"]')?.getAttribute("href") ??
+      doc.querySelector('link[rel="preload"][as="image"]')?.getAttribute("href"),
+  );
+  if (!image) image = pickContentImage(doc, url);
 
   const iconEl =
     doc.querySelector('link[rel="apple-touch-icon"]') ??
+    doc.querySelector('link[rel="apple-touch-icon-precomposed"]') ??
     doc.querySelector('link[rel="icon"][sizes]') ??
     doc.querySelector('link[rel="icon"]') ??
-    doc.querySelector('link[rel="shortcut icon"]');
-  const favicon = abs(url, iconEl?.getAttribute("href")) ?? abs(url, "/favicon.ico");
+    doc.querySelector('link[rel="shortcut icon"]') ??
+    doc.querySelector('link[rel*="icon"]');
+  const favicon = abs(url, iconEl?.getAttribute("href")) ?? abs(url, meta("msapplication-TileImage") ?? "/favicon.ico");
   const oembed = abs(url, doc.querySelector('link[type="application/json+oembed"]')?.getAttribute("href"));
 
   return { meta: { url, title, description, siteName, image, favicon }, rich: !!(ogTitle || ogImage), oembed };
@@ -232,6 +327,7 @@ function merge(a: ParsedPage | null, b: ParsedPage | null, url: string): ParsedP
   m.image ??= other.meta.image;
   m.description ||= other.meta.description;
   m.siteName ||= other.meta.siteName;
+  m.favicon ??= other.meta.favicon;
   return { meta: m, rich: best.rich || other.rich, oembed: best.oembed ?? other.oembed };
 }
 
@@ -243,6 +339,11 @@ const OEMBED: [RegExp, string][] = [
   [/(^|\.)bsky\.app$/, "https://embed.bsky.app/oembed?url="],
   [/(^|\.)vimeo\.com$/, "https://vimeo.com/api/oembed.json?url="],
   [/(^|\.)(youtube\.com|youtu\.be)$/, "https://www.youtube.com/oembed?format=json&url="],
+  [/(^|\.)open\.spotify\.com$/, "https://open.spotify.com/oembed?url="],
+  [/(^|\.)soundcloud\.com$/, "https://soundcloud.com/oembed?format=json&url="],
+  [/(^|\.)imgur\.com$/, "https://api.imgur.com/oembed.json?url="],
+  [/(^|\.)flickr\.com$/, "https://www.flickr.com/services/oembed/?format=json&url="],
+  [/(^|\.)dailymotion\.com$/, "https://www.dailymotion.com/services/oembed?url="],
 ];
 
 function knownOEmbed(url: string): string | undefined {
@@ -262,16 +363,29 @@ async function fetchOEmbed(endpoint: string, url: string): Promise<ParsedPage | 
     if (r.status >= 400) return null;
     const j = JSON.parse(r.text) as unknown;
     if (!isLdNode(j)) return null;
-    const str = (k: string) => (typeof j[k] === "string" ? j[k] : "");
-    const title = clean(str("title")) || (str("html") ? textOf(str("html")) : "");
-    const author = clean(str("author_name"));
+    const str = (k: string) => (typeof j[k] === "string" ? (j[k] as string) : "");
+    const markup = str("html");
+    const title = clean(str("title")) || (markup ? textOf(markup) : "");
+    const host = new URL(url).hostname;
+    const provider = capitalizeSite(clean(str("provider_name")));
+    const author = clean(str("author_name")).replace(/^u\//i, "");
+    let description = "";
+    if (/(^|\.)reddit\.com$/.test(host)) {
+      const sub = markup.match(/reddit\.com\/r\/([\w-]+)/i)?.[1] ?? markup.match(/>\s*r\/([^<\s]+)/i)?.[1];
+      const user = author || markup.match(/reddit\.com\/user\/([\w-]+)/i)?.[1] || "";
+      if (sub && user) description = `r/${sub} · u/${user}`;
+      else if (sub) description = `r/${sub}`;
+      else if (user) description = t("meta.byAuthor", { author: user });
+    } else if (author) description = t("meta.byAuthor", { author });
+    const favicon = /(^|\.)reddit\.com$/.test(host) ? "https://www.redditstatic.com/shreddit/assets/favicon/64x64.png" : undefined;
     return {
       meta: {
         url,
         title: title.length > 160 ? `${title.slice(0, 157)}…` : title,
-        description: author ? t("meta.byAuthor", { author }) : "",
-        siteName: clean(str("provider_name")),
+        description,
+        siteName: provider || (host.replace(/^www\./, "").includes("reddit.com") ? "Reddit" : ""),
         image: abs(url, str("thumbnail_url")),
+        favicon,
       },
       rich: !!title,
     };
@@ -323,6 +437,7 @@ export async function fetchMetadata(url: string): Promise<FetchedMeta> {
     meta.image = yt;
     meta.siteName = "YouTube";
   }
+  meta.siteName = capitalizeSite(meta.siteName) || domainOf(url);
   if (isGenericTitle(meta.title, url, page.rich)) meta.title = suggestTitle(url);
   if (BLOCK_TITLE.test(meta.description)) meta.description = "";
   return meta;

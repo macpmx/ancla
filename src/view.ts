@@ -30,6 +30,7 @@ export class AnclaView extends ItemView {
   private dragId: string | null = null;
   private scrollRaf: number | null = null;
   private scrollSpeed = 0;
+  private busyTimer: number | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: AnclaPlugin) {
     super(leaf);
@@ -81,8 +82,21 @@ export class AnclaView extends ItemView {
     this.registerEvent(this.plugin.events.on("changed", () => this.render()));
     this.registerDomEvent(window, "online", () => this.render());
     this.registerDomEvent(window, "offline", () => this.render());
+    this.registerEvent(this.plugin.app.workspace.on("resize", () => this.markInteracting()));
+    this.registerDomEvent(root, "scroll", () => this.markInteracting(), { capture: true, passive: true });
 
     this.buildUi();
+  }
+
+  private markInteracting() {
+    const root = this.contentEl;
+    const win = root.win;
+    root.addClass("an-interacting");
+    if (this.busyTimer !== null) win.clearTimeout(this.busyTimer);
+    this.busyTimer = win.setTimeout(() => {
+      root.removeClass("an-interacting");
+      this.busyTimer = null;
+    }, 140);
   }
 
   /** Builds the toolbar and board. */
@@ -155,6 +169,11 @@ export class AnclaView extends ItemView {
   }
 
   async onClose() {
+    if (this.busyTimer !== null) {
+      this.contentEl.win.clearTimeout(this.busyTimer);
+      this.busyTimer = null;
+    }
+    this.contentEl.removeClass("an-interacting");
     this.contentEl.empty();
   }
 
@@ -195,6 +214,9 @@ export class AnclaView extends ItemView {
     toggle("showDescriptions", t("set.showDescriptions"));
     toggle("cacheImages", t("set.cacheImages"));
     toggle("confirmDelete", t("set.confirmDelete"));
+    m.addSeparator();
+    m.addItem((i) => i.setTitle(t("cmd.organizeAuto")).setIcon("wand-2").onClick(() => void this.plugin.organizeWithRules()));
+    m.addItem((i) => i.setTitle(t("cmd.organizeSite")).setIcon("folder-tree").onClick(() => void this.plugin.organizeBySite()));
     m.addSeparator();
     m.addItem((i) => i.setTitle(t("cmd.export")).setIcon("file-output").onClick(() => void this.plugin.exportLinks()));
     m.addItem((i) => i.setTitle(t("cmd.import")).setIcon("file-input").onClick(() => void this.plugin.importLinks()));
@@ -559,7 +581,7 @@ export function renderCard(parent: HTMLElement, card: LinkCard, plugin: AnclaPlu
     cover.createSpan({ cls: "an-ph-letter", text: (card.siteName || card.domain).charAt(0).toUpperCase() });
   };
   if (imgSrc) {
-    const img = cover.createEl("img", { attr: { src: imgSrc, loading: "lazy", alt: "", draggable: "false" } });
+    const img = cover.createEl("img", { attr: { src: imgSrc, loading: "lazy", decoding: "async", alt: "", draggable: "false" } });
     img.onerror = placeholder;
   } else if (card.status === "manual") {
     // Offline cards have no cover; the compact layout keeps the initial for alignment.
@@ -573,7 +595,7 @@ export function renderCard(parent: HTMLElement, card: LinkCard, plugin: AnclaPlu
   const site = body.createDiv({ cls: "an-site" });
   const fav = plugin.resource(card.faviconLocal, card.favicon);
   if (fav) {
-    const fi = site.createEl("img", { cls: "an-favicon", attr: { src: fav, alt: "", draggable: "false" } });
+    const fi = site.createEl("img", { cls: "an-favicon", attr: { src: fav, loading: "lazy", decoding: "async", alt: "", draggable: "false" } });
     fi.onerror = () => fi.remove();
   }
   site.createSpan({ text: card.siteName || card.domain });

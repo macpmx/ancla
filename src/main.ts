@@ -70,6 +70,8 @@ export default class AnclaPlugin extends Plugin {
       },
     });
     this.addCommand({ id: "refetch-failed", name: t("cmd.retryFailed"), callback: () => this.retryPending(true) });
+    this.addCommand({ id: "organize-auto", name: t("cmd.organizeAuto"), callback: () => void this.organizeWithRules() });
+    this.addCommand({ id: "organize-site", name: t("cmd.organizeSite"), callback: () => void this.organizeBySite() });
     this.addCommand({ id: "export-links", name: t("cmd.export"), callback: () => void this.exportLinks() });
     this.addCommand({ id: "import-links", name: t("cmd.import"), callback: () => void this.importLinks() });
   }
@@ -115,6 +117,7 @@ export default class AnclaPlugin extends Plugin {
   async addUrls(urls: string[], tags: string[] = [], collection?: CollectionId): Promise<LinkCard[]> {
     const added: LinkCard[] = [];
     const offline = !navigator.onLine;
+    const rules = this.settings.autoOrganize ? this.parseAutoRules() : [];
     for (const url of urls) {
       const existing = this.cards.find((c) => c.url === url);
       if (existing) {
@@ -143,6 +146,7 @@ export default class AnclaPlugin extends Plugin {
         createdAt: now,
         updatedAt: now,
       };
+      if (!collection && rules.length) this.assignRuleCollection(card, rules);
       this.cards.unshift(card);
       added.push(card);
     }
@@ -207,6 +211,102 @@ export default class AnclaPlugin extends Plugin {
     this.collections = this.collections.filter((c) => c.id !== id);
     for (const c of this.cards) if (c.collection === id) c.collection = undefined;
     await this.persist();
+  }
+
+  /** Parses the auto-organize rules: `pattern = Collection` (or `pattern -> Collection`). */
+  private parseAutoRules(): { pattern: string; collection: string }[] {
+    const rules: { pattern: string; collection: string }[] = [];
+    for (const raw of (this.settings.autoRules ?? "").split("\n")) {
+      const line = raw.trim();
+      if (!line || line.startsWith("//")) continue;
+      const match = line.match(/^(.+?)\s*(?:->|=)\s*(.+)$/);
+      if (!match) continue;
+      const collection = match[2].trim();
+      if (!collection) continue;
+      for (const part of match[1].split(",")) {
+        const pattern = part.trim().toLowerCase();
+        if (pattern) rules.push({ pattern, collection });
+      }
+    }
+    return rules;
+  }
+
+  private matchesRule(card: LinkCard, pattern: string): boolean {
+    if (pattern.startsWith("#")) {
+      const tag = pattern.slice(1);
+      return card.tags.some((x) => x.toLowerCase() === tag);
+    }
+    if (pattern.includes(".") && !/\s/.test(pattern) && !pattern.includes("/")) {
+      const domain = card.domain.toLowerCase();
+      return domain === pattern || domain.endsWith(`.${pattern}`);
+    }
+    const haystack = [card.url, card.title, card.description, card.siteName, card.domain, ...card.tags].join(" ").toLowerCase();
+    return haystack.includes(pattern);
+  }
+
+  private findOrAddCollection(name: string): Collection {
+    let col = this.collections.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (!col) {
+      col = { id: `col_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name };
+      this.collections.push(col);
+    }
+    return col;
+  }
+
+  private assignRuleCollection(card: LinkCard, rules: { pattern: string; collection: string }[]): boolean {
+    const rule = rules.find((r) => this.matchesRule(card, r.pattern));
+    if (!rule) return false;
+    const col = this.findOrAddCollection(rule.collection);
+    if (card.collection === col.id) return false;
+    card.collection = col.id;
+    return true;
+  }
+
+  /** Applies the configured auto-organize rules to uncategorized cards. */
+  async organizeWithRules(): Promise<void> {
+    const rules = this.parseAutoRules();
+    let changed = 0;
+    for (const card of this.cards) {
+      if (card.archived || card.collection) continue;
+      if (this.assignRuleCollection(card, rules)) {
+        card.updatedAt = Date.now();
+        changed++;
+      }
+    }
+    if (changed) await this.persist();
+    new Notice(changed ? t("notice.organized", { n: changed }) : t("notice.nothingToOrganize"));
+  }
+
+  /** Groups uncategorized cards into collections named after their site. */
+  async organizeBySite(): Promise<void> {
+    const known: Record<string, string> = {
+      "youtube.com": "YouTube",
+      "youtu.be": "YouTube",
+      "reddit.com": "Reddit",
+      "github.com": "GitHub",
+      "x.com": "X",
+      "twitter.com": "X",
+      "instagram.com": "Instagram",
+      "tiktok.com": "TikTok",
+      "vimeo.com": "Vimeo",
+      "spotify.com": "Spotify",
+      "open.spotify.com": "Spotify",
+    };
+    let changed = 0;
+    for (const card of this.cards) {
+      if (card.archived || card.collection) continue;
+      const domain = card.domain.toLowerCase();
+      if (!domain) continue;
+      const name = known[domain] ?? domain;
+      const col = this.findOrAddCollection(name);
+      if (card.collection !== col.id) {
+        card.collection = col.id;
+        card.updatedAt = Date.now();
+        changed++;
+      }
+    }
+    if (changed) await this.persist();
+    new Notice(changed ? t("notice.organized", { n: changed }) : t("notice.nothingToOrganize"));
   }
 
   // Export and import
@@ -292,6 +392,7 @@ export default class AnclaPlugin extends Plugin {
       card.image = meta.image;
       card.favicon = meta.favicon;
       card.status = "ok";
+      if (this.settings.autoOrganize && !card.collection) this.assignRuleCollection(card, this.parseAutoRules());
       if (this.settings.cacheImages) await this.cacheAssets(card);
     } catch (e) {
       if (e instanceof OfflineError) {

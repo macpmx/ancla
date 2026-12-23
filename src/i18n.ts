@@ -41,6 +41,8 @@ const strings = {
   "cmd.addLink": "Save a link…",
   "cmd.addFromClipboard": "Save link(s) from clipboard",
   "cmd.retryFailed": "Retry links that failed",
+  "cmd.organizeAuto": "Organize uncategorized cards with rules",
+  "cmd.organizeSite": "Group uncategorized cards by site",
   "ribbon.open": "Open Ancla",
 
   // notices
@@ -61,6 +63,8 @@ const strings = {
   "notice.done": "Done",
   "notice.copied": "Copied",
   "notice.exported": "Exported to {path}",
+  "notice.organized": "Organized {n} cards",
+  "notice.nothingToOrganize": "Nothing to organize",
 
   // embed block
   "embed.empty": "Ancla: no matching cards.",
@@ -147,6 +151,18 @@ const strings = {
   "set.exportNote": "Export to a note",
   "set.exportNoteDesc": "Creates a Markdown note with all your links grouped by tag.",
   "set.untagged": "untagged",
+  "set.autoHeading": "Automatic organization",
+  "set.autoOrganize": "Organize new cards automatically",
+  "set.autoOrganizeDesc": "Assigns new cards to collections using the rules below.",
+  "set.autoRules": "Auto-organize rules",
+  "set.autoRulesDesc": "One rule per line: pattern = Collection. Patterns can be domains, words, or #tags. Separate alternatives with commas.",
+  "set.autoRulesPlaceholder": "youtube.com = Videos\nreddit.com = Reddit\n#design = Design",
+  "set.organizeNow": "Apply rules now",
+  "set.organizeNowDesc": "Moves uncategorized cards into collections that match the rules.",
+  "set.organizeNowButton": "Organize",
+  "set.groupBySite": "Group by site",
+  "set.groupBySiteDesc": "Creates a collection per site for uncategorized cards.",
+  "set.groupBySiteButton": "Group",
 
   // metadata
   "meta.byAuthor": "by {author}",
