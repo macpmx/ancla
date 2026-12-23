@@ -1,0 +1,166 @@
+/** UI strings in English. */
+const strings = {
+  // collections & ordering
+  "collection.new": "New collection",
+  "collection.rename": "Rename",
+  "collection.delete": "Delete collection",
+  "collection.confirmDelete": 'Delete "{name}"? Its links go back to My list.',
+  "collection.name": "Name",
+  "collection.namePlaceholder": "Work, School, Recipes…",
+  "collection.save": "Save",
+  "collection.pick": "Move to…",
+  "collection.none": "My list (no collection)",
+  "collection.newItem": "New collection…",
+  "card.moveToCollection": "Move to collection…",
+  "card.moveTop": "Move to top",
+  "card.moveUp": "Move up",
+  "card.moveDown": "Move down",
+  "card.moveBottom": "Move to bottom",
+  "notice.movedTo": "Moved to {name}",
+  "view.sortManual": "Custom order",
+  "view.settings": "Settings",
+
+  // commands & ribbon
+  "cmd.export": "Export links",
+  "cmd.import": "Import links",
+  "transfer.heading": "Export and import",
+  "transfer.exportDesc": "Saves your links and collections as a JSON file you can import in another vault.",
+  "transfer.importDesc": "Adds links from a Ancla export, for example from another vault. Links you already have are skipped.",
+  "transfer.exportCollection": "Export collection",
+  "transfer.import": "Import links",
+  "transfer.importButton": "Import",
+  "transfer.empty": "There are no links to export",
+  "transfer.invalid": "This file isn't a Ancla export",
+  "transfer.newer": "This file comes from a newer version of Ancla. Update the plugin to import it.",
+  "transfer.nothing": "You already have every link in this file",
+  "transfer.toAdd": "Links to add: {n}",
+  "transfer.newCollections": "New collections: {names}",
+  "transfer.skipped": "Already saved, skipped: {n}",
+  "transfer.imported": "Links imported: {n}",
+  "cmd.open": "Open",
+  "cmd.addLink": "Save a link…",
+  "cmd.addFromClipboard": "Save link(s) from clipboard",
+  "cmd.retryFailed": "Retry links that failed",
+  "ribbon.open": "Open Ancla",
+
+  // notices
+  "notice.noClipboardLink": "Ancla: no link in the clipboard",
+  "notice.invalidLink": "Ancla: invalid link",
+  "notice.alreadySaved": "Already saved: {title}",
+  "notice.savedOffline": "Saved offline",
+  "notice.savedOfflineMany": "{n} links saved offline",
+  "notice.noPending": "Ancla: no pending links",
+  "notice.notALink": "That doesn't look like a link",
+  "notice.needConnection": "You need a connection for this",
+  "notice.linkCopied": "Link copied",
+  "notice.copiedMarkdown": "Copied as Markdown",
+  "notice.noValidLink": "No valid link found",
+  "notice.linkSaved": "Link saved",
+  "notice.linksSaved": "{n} links saved",
+  "notice.downloadingImages": "Downloading images for {n} cards…",
+  "notice.done": "Done",
+  "notice.copied": "Copied",
+  "notice.exported": "Exported to {path}",
+
+  // embed block
+  "embed.empty": "Ancla: no matching cards.",
+
+  // view
+  "view.addPlaceholder": "Paste a link and press Enter…",
+  "view.offline": "Offline",
+  "view.sectionAll": "My list",
+  "view.sectionPinned": "Pinned",
+  "view.sectionArchive": "Archive",
+  "view.search": "Search",
+  "view.sort": "Sort",
+  "view.sortNewest": "Newest",
+  "view.sortOldest": "Oldest",
+  "view.sortTitle": "Title (A–Z)",
+  "view.sortDomain": "Site",
+  "layout.grid": "Grid",
+  "layout.list": "List",
+  "layout.compact": "Compact",
+  "view.allTags": "All",
+  "view.cardCount": "{n} card",
+  "view.cardCountMany": "{n} cards",
+  "view.pending": " · {n} waiting for metadata",
+  "view.noMatch": "Nothing matches",
+  "view.archiveEmpty": "The archive is empty",
+  "view.listEmpty": "Your list is empty",
+  "view.emptyHint": "Paste a link above, drag it here or press Ctrl+V on this view.",
+
+  // card
+  "card.savedOffline": "Saved offline",
+  "card.readError": "Couldn't read the page",
+  "card.pin": "Pin",
+  "card.unpin": "Unpin",
+  "card.archive": "Archive",
+  "card.unarchive": "Back to list",
+  "card.edit": "Edit",
+  "card.more": "More",
+  "card.open": "Open",
+  "card.copyLink": "Copy link",
+  "card.copyMarkdown": "Copy as Markdown",
+  "card.editMenu": "Edit…",
+  "card.fetchCover": "Fetch cover and info",
+  "card.refetch": "Refresh metadata",
+  "card.delete": "Delete",
+  "card.confirmDelete": 'Delete "{title}"?',
+
+  // modals
+  "modal.addTitle": "Save link to Ancla",
+  "modal.links": "Link(s)",
+  "modal.linksDesc": "You can paste several, one per line.",
+  "modal.tags": "Tags",
+  "modal.tagsDesc": "Separated by commas or spaces.",
+  "modal.tagsPlaceholder": "reading, design",
+  "modal.save": "Save",
+  "modal.cancel": "Cancel",
+  "modal.offlineTitle": "Offline — give it a title",
+  "modal.offlineDesc": "It will be saved as a card without a cover. You can change the title anytime.",
+  "modal.title": "Title",
+  "modal.editTitle": "Edit card",
+  "modal.description": "Description",
+  "modal.note": "Personal note",
+  "modal.image": "Image",
+  "modal.imageDesc": "URL of a cover image (optional).",
+
+  // settings
+  "set.cacheImages": "Save images in the vault",
+  "set.cacheImagesDesc": "Downloads each link's cover and icon so cards display without internet.",
+  "set.assetsFolder": "Image folder",
+  "set.assetsFolderDesc": "Where downloaded images are stored.",
+  "set.downloadMissing": "Download missing images",
+  "set.downloadMissingDesc": "Saves locally the images of cards that still depend on the internet.",
+  "set.download": "Download",
+  "set.defaultLayout": "Default layout",
+  "set.showDescriptions": "Show descriptions",
+  "set.confirmDelete": "Confirm before deleting",
+  "set.accent": "Accent color",
+  "set.accentDesc": "Leave empty to use your theme's accent color.",
+  "set.accentReset": "Use the theme's color",
+  "set.quickSave": "Quick save from the browser",
+  "set.bookmarklet": "Bookmarklet",
+  "set.bookmarkletDesc": "Create a bookmark in your browser with this code as its address. Click it on any page to save it to Ancla:",
+  "set.copyBookmarklet": "Copy bookmarklet",
+  "set.export": "Export",
+  "set.exportNote": "Export to a note",
+  "set.exportNoteDesc": "Creates a Markdown note with all your links grouped by tag.",
+  "set.untagged": "untagged",
+
+  // metadata
+  "meta.byAuthor": "by {author}",
+  "meta.pdf": "PDF document",
+};
+
+export type StringKey = keyof typeof strings;
+
+/** Formats a UI string, filling `{name}` placeholders from `vars`. */
+export function t(key: StringKey, vars: Record<string, string | number> = {}): string {
+  return strings[key].replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m));
+}
+
+/** Accept-Language header for metadata requests. */
+export function acceptLanguage(): string {
+  return "en";
+}

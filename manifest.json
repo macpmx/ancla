@@ -1,0 +1,10 @@
+{
+  "id": "ancla",
+  "name": "Ancla",
+  "version": "1.1.3",
+  "minAppVersion": "1.13.0",
+  "description": "Save links as light visual cards with their cover, title and description. Sort them into collections, drag to swap, and keep them offline in your vault.",
+  "author": "realmacp",
+  "isDesktopOnly": false,
+  "authorUrl": "https://github.com/realmacp"
+}
