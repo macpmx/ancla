@@ -363,7 +363,7 @@ async function fetchOEmbed(endpoint: string, url: string): Promise<ParsedPage | 
     if (r.status >= 400) return null;
     const j = JSON.parse(r.text) as unknown;
     if (!isLdNode(j)) return null;
-    const str = (k: string) => (typeof j[k] === "string" ? (j[k] as string) : "");
+    const str = (k: string) => (typeof j[k] === "string" ? j[k] : "");
     const markup = str("html");
     const title = clean(str("title")) || (markup ? textOf(markup) : "");
     const host = new URL(url).hostname;

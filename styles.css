@@ -16,10 +16,10 @@
 .workspace-leaf-content[data-type="ancla-view"] .view-header { display: none; }
 .workspace-leaf-content[data-type="ancla-view"] .view-content.ancla-root { padding: 0; height: 100%; }
 .workspace-tab-header[data-type="ancla-view"].is-flashing {
-  background-color: var(--tab-background-active, transparent) !important;
+  --highlight-background: var(--tab-background-active, transparent);
+  --highlight-mix-blend-mode: normal;
   border-radius: var(--tab-radius-active, var(--radius-s));
   color: var(--tab-text-color-focused-active-current);
-  mix-blend-mode: normal;
 }
 .theme-dark .ancla-root {
   --an-card-bg: var(--background-primary-alt);
